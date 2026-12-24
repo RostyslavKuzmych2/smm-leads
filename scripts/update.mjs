@@ -96,4 +96,4 @@ console.log(JSON.stringify({
   total: data.leads.length, added, manual: handmade.length, candidates: candidates.length, judged: results.size,
   rejected: Object.keys(rejected).length, usdThisMonth: Number(budget.usd.toFixed(4)), ai: problem || 'ok',
 }));
-console.table(Object.fromEntries(Object.entries(stats).map(([name, item]) => [name, { read: item.read, note: item.pc ? 'з комп\'ютера' : item.error || '' }])));
+console.table(Object.fromEntries(Object.entries(stats).map(([name, item]) => [name, { read: item.read, note: item.pc ? 'з комп\'ютера' : item.error || (item.found === undefined ? '' : `знайдено ${item.found}, свіжих ${item.fresh}`) }])));

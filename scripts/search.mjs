@@ -48,7 +48,9 @@ export async function searchThreads(state, spent, now = Date.now()) {
     budget.usd += response.usage.input_tokens * PRICE.input + response.usage.output_tokens * PRICE.output
       + (response.usage.server_tool_use?.web_search_requests || 0) * SEARCH_PRICE;
     const leads = readResults(response.content);
-    const stats = { threads: { read: leads.length } };
+    const found = response.content.flatMap((block) => (Array.isArray(block.content) ? block.content : [])).length;
+    const fresh = leads.filter((lead) => now - Date.parse(lead.published) < config.days * 864e5).length;
+    const stats = { threads: { read: leads.length, found, fresh } };
     return { leads, state: { ...next, stats }, budget, stats };
   } catch (error) {
     const problem = error instanceof Anthropic.APIError ? `помилка API ${error.status || 'мережі'}` : String(error.message).slice(0, 120);
