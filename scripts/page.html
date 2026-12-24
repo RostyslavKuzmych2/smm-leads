@@ -42,15 +42,15 @@ const fresh=l=>!l.manual&&Date.now()-Date.parse(l.firstSeen)<864e5;
 const DIRECT=/Threads|OLX|Freelance|PeoplePerHour|Telegram/i;
 const score=l=>{const days=Math.max(0,(Date.now()-Date.parse(l.published||l.firstSeen))/864e5),text=`${l.why||''} ${l.note||''}`;
 let n=l.tier===1?40:0;
-if(l.kind==='cold')return n+(l.own?30:0)+(l.source==='Щойно відкрилися'?15:0)+(/instagram\.com/.test(l.url)?10:0)-days*1.5;
-if(DIRECT.test(l.source))n+=12;
+if(l.kind==='cold')return n+(l.own?30:0)+(l.source==='Щойно відкрилися'?15:0)+(/instagram\.com/.test(l.url)?30:0)-days*1.5;
+if(l.contact)n+=30;if(DIRECT.test(l.source))n+=12;
 if(/портфоліо|ніша|досвід/i.test(l.why||''))n+=10;
 if(/неповна|part-time|гнучк|віддален/i.test(`${l.name} ${l.need} ${text}`))n+=6;
 if(/(?<!не)повна зайнятість|соцпакет|в офісі|разове/i.test(text))n-=14;
 return n-days*4};
 const TOP=5;
 const of=f=>D.leads.filter(l=>state(l)==='new'&&f(l)).sort((a,b)=>score(b)-score(a));
-const split=()=>({mine:D.leads.filter(l=>['wrote','replied','client'].includes(state(l))),gone:D.leads.filter(l=>state(l)==='deleted'),ua:of(l=>l.kind==='hot'&&l.lang==='uk'),en:of(l=>l.lang==='en'),cold:of(l=>l.kind==='cold')});
+const split=()=>({mine:D.leads.filter(l=>['wrote','replied','client'].includes(state(l))),gone:D.leads.filter(l=>state(l)==='deleted'),ua:of(l=>l.kind==='hot'&&l.lang!=='en'),en:of(l=>l.kind==='hot'&&l.lang==='en'),cold:of(l=>l.kind==='cold')});
 async function copy(text,btn){let ok=true;try{await navigator.clipboard.writeText(text)}catch{const t=el('textarea',{value:text});document.body.append(t);t.select();ok=document.execCommand('copy');t.remove()}
 const old=btn.textContent;btn.textContent=ok?'Скопійовано':'Не вдалося, виділіть текст';setTimeout(()=>btn.textContent=old,1500)}
 function card(l){const c=el('article',{className:'card'}),m=mem[l.url],now=state(l);
@@ -64,7 +64,7 @@ el('p',{className:'mute',textContent:[l.source,l.city,day(l.published)].filter(B
 waiting(l)?el('p',{className:'wait',textContent:'⏰ Минуло понад 3 дні без відповіді. Можна один раз нагадати.'}):null,
 l.need?el('p',{textContent:l.need}):null,l.why?el('p',{className:'why',textContent:l.why}):null,l.note?el('p',{className:'mute',textContent:l.note}):null,
 l.msg&&now!=='deleted'?el('div',{className:'msg',textContent:l.msg}):null,
-el('div',{className:'row'},l.msg&&now!=='deleted'?b:null,l.adUrl?link(l.adUrl,l.source==='Щойно відкрилися'?'Читати новину':'Подивитися рекламу'):null),
+el('div',{className:'row'},l.msg&&now!=='deleted'?b:null,l.contact&&l.contact!==l.url?link(l.contact,/instagram/.test(l.contact)?'Написати в Instagram':'Написати в Telegram'):null,l.adUrl?link(l.adUrl,l.source==='Щойно відкрилися'?'Читати новину':'Подивитися рекламу'):null),
 el('div',{className:'row steps'},...(now==='deleted'?[]:steps),del),
 m?.log.length?el('p',{className:'mute',textContent:m.log.map(([k,at])=>`${LABEL[k]} ${day(at)}`).join(' → ')}):null,
 now==='new'&&!m?.note?null:note].filter(Boolean));return c}
@@ -84,7 +84,19 @@ const mine=()=>{const v=el('div',{},el('p',{textContent:'Усі, кому вже
 const items=D.leads.filter(f);if(items.length)v.append(el('h2',{textContent:`${h} (${items.length})`}),...items.map(card))});
 if(v.children.length===1)v.append(el('p',{textContent:'Поки порожньо. Натисніть «Написала» на картці, і клієнт з\'явиться тут.'}));return v};
 const trash=()=>el('div',{},el('p',{textContent:'Видалені можна повернути.'}),...D.leads.filter(l=>state(l)==='deleted').map(card));
-const list=(items,intro)=>{const v=el('div',{},el('p',{textContent:intro}));
+// Фільтр за джерелом: можна вибрати кілька, нічого не вибрано означає всі.
+const place=l=>{const s=l.source;if(/@workua/.test(s))return 'Work.ua';if(/@robotaua|@robota_/.test(s))return 'robota.ua';if(/^Telegram/.test(s))return 'Telegram';
+if(s==='Threads')return s;if(l.kind==='cold')return /instagram\.com/.test(l.url)?'Instagram':'Новини';return s};
+const places=l=>[...new Set([place(l),/instagram\.com/.test(l.contact||'')&&'Instagram',/t\.me/.test(l.contact||'')&&'Telegram'].filter(Boolean))];
+const PICK='smm-leads-sources',FIRST=['Instagram','Threads','Telegram','Work.ua','robota.ua','OLX'];
+let picked=new Set(JSON.parse(localStorage.getItem(PICK)||'[]'));
+function filters(items){const n={};items.forEach(l=>places(l).forEach(k=>n[k]=(n[k]||0)+1));const rank=k=>(FIRST.indexOf(k)+1)||99;
+const names=[...new Set([...Object.keys(n),...FIRST.slice(0,3)])].sort((a,b)=>rank(a)-rank(b)||(n[b]||0)-(n[a]||0));
+const chip=(text,on,go)=>{const b=el('button',{textContent:text,className:'step chip',ariaPressed:String(on)});b.onclick=()=>{go();localStorage.setItem(PICK,JSON.stringify([...picked]));show(tab,true)};return b};
+const on=names.filter(k=>picked.has(k));
+return el('div',{className:'row',role:'group',ariaLabel:'Джерела'},chip('Усі джерела',!on.length,()=>picked=new Set()),...names.map(k=>chip(`${k} (${n[k]||0})`,picked.has(k),()=>picked.has(k)?picked.delete(k):picked.add(k))))}
+const list=(all,intro)=>{const v=el('div',{},el('p',{textContent:intro}),filters(all)),known=new Set(all.flatMap(places).concat(FIRST.slice(0,3))),on=[...picked].filter(k=>known.has(k)),items=on.length?all.filter(l=>places(l).some(k=>on.includes(k))):all;
+if(!items.length)v.append(el('p',{className:'mute',textContent:'За вибраними джерелами зараз нікого немає.'}));
 items.forEach((l,i)=>{if(i===0||i===TOP)v.append(el('h2',{textContent:i?'Далі за списком':'Почати з цих'}));v.append(card(l))});return v};
 const texts=()=>{const v=el('div',{},el('p',{textContent:'Відповіді, коли клієнт уже написав. Слова у фігурних дужках замінити своїми.'}));
 [['Відповіді',D.replies],['Нагадування',D.remind],['Відповіді англійською',D.enReplies]].forEach(([h,o])=>{v.append(el('h2',{textContent:h}));
@@ -96,7 +108,7 @@ el('h2',{textContent:'Що варто знати'}),el('ul',{},...['Нові з�
 const tb=el('table',{},el('tr',{},el('th',{textContent:'Джерело'}),el('th',{textContent:'Прочитано записів'})));
 Object.entries(D.stats).sort((a,b)=>b[1].read-a[1].read).forEach(([k,s])=>tb.append(el('tr',{},el('td',{textContent:NAMES[k]||k}),el('td',{textContent:s.error?'не відповіло':s.read}))));
 v.append(el('div',{className:'wrap'},tb));return v};
-const tabs=()=>[['mine',`Мої клієнти (${sets.mine.length})`,mine],['ua',`Шукають зараз (${sets.ua.length})`,()=>list(sets.ua,'Ці люди й компанії самі написали, що їм потрібен SMM. Писати їм першими.')],
+const tabs=()=>[['mine',`Мої клієнти (${sets.mine.length})`,mine],['ua',`Шукають зараз (${sets.ua.length})`,()=>list(sets.ua,'Ці люди й компанії самі написали, що їм потрібен SMM. Угорі ті, кому можна написати напряму в Instagram, Threads або Telegram.')],
 ['en',`Іноземні (${sets.en.length})`,()=>list(sets.en,'Запити англійською. На біржах для відповіді потрібен акаунт.')],
 ['cold',`Можна запропонувати (${sets.cold.length})`,()=>{const v=list(sets.cold,'Вони SMM не шукали, але мають рекламу або щойно відкрилися. Не більше 5 повідомлень на день, кожне трохи змінювати.');v.firstChild.after(addOwn());return v}],
 ['texts','Відповіді клієнтам',texts],['trash',`Видалені (${sets.gone.length})`,trash],['about','Як це працює',about]];

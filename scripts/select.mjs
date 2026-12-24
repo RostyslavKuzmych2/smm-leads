@@ -1,6 +1,7 @@
 // Відбір і оформлення автоматичних лідів.
 import { nicheOf, rejectReason } from './lib.mjs';
 import { fit } from './sources/jobboards.mjs';
+import { contactOf, inOffice, lowPay } from './wishes.mjs';
 
 const MARKETS = new Set(['Freelance.ua', 'Freelancers.in.ua', 'Freelancehunt', 'Freelancer.com', 'PeoplePerHour', 'Громадський простір', 'Tender.in.ua']);
 const langOf = (lead) => lead.lang || (/[а-яіїєґ]{4}/i.test(lead.text) ? 'uk' : 'en');
@@ -46,7 +47,8 @@ export function select(raw, name, now = Date.now()) {
     return null;
   }
   const source = { ...raw, title: squash(raw.title || ''), text: raw.text || '' };
-  if (!/^https:\/\//.test(source.url || '') || !source.title || rejectReason(source, now) || !reachable(source.country)) {
+  if (!/^https:\/\//.test(source.url || '') || !source.title || rejectReason(source, now) || !reachable(source.country)
+    || inOffice(source) || lowPay(source)) {
     return null;
   }
   const { verdict, points, why } = fit(source);
@@ -61,7 +63,7 @@ export function select(raw, name, now = Date.now()) {
   const market = MARKETS.has(source.source);
   const city = (source.city || '').replace(/^UA\s*/, '');
   const lead = {
-    url: source.url, name: source.source === 'Threads' ? `@${source.author}` : cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot',
+    url: source.url, name: source.source === 'Threads' ? `@${source.author}` : cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot', contact: contactOf(source),
     city, tier: verdict === 'писати' || source.source === 'Threads' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
     note: [labels('-') && `Зверніть увагу: ${labels('-')}.`, market && 'Для відповіді на біржі може бути потрібен акаунт.'].filter(Boolean).join(' '),
   };

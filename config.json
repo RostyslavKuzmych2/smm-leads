@@ -1,5 +1,16 @@
 {
   "days": 10,
+  "minSalary": 20000,
+  "threadsSearch": [
+    "шукаю smm",
+    "шукаю smm спеціаліста для бізнесу",
+    "шукаю таргетолога",
+    "потрібен smm для салону краси",
+    "шукаю smm для ведення instagram",
+    "порадьте smm спеціаліста",
+    "шукаємо smm менеджера віддалено",
+    "потрібен smm для бренду одягу"
+  ],
   "wanted": "smm|смм|соц(?:іальн\\S*|\\.)?\\s*мереж|соцмереж|instagram|інстаграм|reels|рілс|контент[- ]?м[еє]йкер|таргетолог|social media|контент[- ]{0,3}(?:менеджер|креатор)|content creator|(?:meta|facebook|instagram) ads|таргет",
   "seller": "шукаю (?:роботу|проє?кт|замовлення|клієнт|перш)|пропоную (?:послуг|свої)|мої послуги|візьму на (?:ведення|себе)|взяти на ведення|візьму .{0,25}проє?кт|вільн\\S* місц|допоможу (?:вам|вашому|бізнес)|відкрита? до співпраці|#cv|мо[єе] резюме|(?<!\\p{L})я (?:початков\\S+ |начинающ\\S+ )?(?:smm|смм)|пишіть свої пропозиції|навчання smm|безкоштовн\\S+ (?:навчання|урок)|ведення (?:соцмереж|instagram|сторін\\S+) від \\d",
   "reject": "обрмп|зсу|військов\\S+ (?:частин|служб)|бригад[аиу]|батальйон|контракт\\S* служб|оператор\\S* на чат|веб-?модел|онлайн-модел|казино|gambling|беттінг|forex|onlyfans|18\\+|сервісн\\S+ центр",
@@ -32,6 +43,8 @@
     { "type": "telegram", "channel": "workua_ternopil", "pages": 3 },
     { "type": "telegram", "channel": "workua_poltava", "pages": 3 },
     { "type": "telegram", "channel": "happymonday", "pages": 3 },
+    { "type": "telegram", "channel": "smm_vacancies_ua", "pages": 1 },
+    { "type": "telegram", "channel": "bazuwork", "pages": 1 },
     { "type": "telegram", "channel": "jobforukrainians", "pages": 3 },
     { "type": "telegram", "channel": "robotaua_now_chernihiv", "pages": 2 },
     { "type": "telegram", "channel": "robotaua_now_chernivtsi", "pages": 2 },

@@ -62,7 +62,7 @@ const readers = {
           ids.push(Number(post.split('/')[1]));
           const title = text.split('\n').find((line) => /\p{L}{3}/u.test(line)) || '';
           leads.push({
-            title: title.slice(0, 140), text, url: `https://t.me/${post}`, source: `Telegram @${channel}`,
+            title: title.slice(0, 140), text, links: [...block.matchAll(/href="(https?:[^"]+)"/g)].map(([, href]) => href), url: `https://t.me/${post}`, source: `Telegram @${channel}`,
             published: iso((block.match(/<time[^>]+datetime="([^"]+)"/) || [])[1]),
           });
         }

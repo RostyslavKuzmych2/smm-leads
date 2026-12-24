@@ -6,6 +6,14 @@ import { config } from './lib.mjs';
 const PER_RUN = 2;
 const SELLER = /шукаю (?:\S+ )?(?:smm|смм)?[- ]?(?:про[єе]кт|клієнт|робот|сторінк|замовлен)|шукаю (?:бренд|бізнес|експерт)|поч[аи]тк\S+ (?:smm|смм)|починаюч|новачк|помічник\S* .{0,25}агенці|в агенці|вільн\S+ місц|візьму|беру на веденн|моє портфоліо|навчу|курс/iu;
 
+// Допис, автор якого сам шукає SMM; дописи тих, хто пропонує послуги, відкидаємо.
+export function postLead(href, published, text) {
+  const author = (href.match(/^\/@([\w.]+)\/post\//) || [])[1];
+  return author && text && !SELLER.test(text) ? {
+    title: text.split('\n')[0].slice(0, 140), text, url: `https://www.threads.com${href}`, published, source: 'Threads', author, kind: 'hot', lang: 'uk',
+  } : null;
+}
+
 export async function readThreads(now = new Date()) {
   const all = config.threadsQueries;
   const start = (Math.floor(now.getTime() / 36e5) * PER_RUN) % all.length;
@@ -33,14 +41,11 @@ export async function readThreads(now = new Date()) {
       }));
       read += posts.length;
       posts.forEach((post) => {
-        const author = (post.href.match(/^\/@([\w.]+)\/post\//) || [])[1];
         const dateAt = post.lines.findIndex((line) => /^\d+\s*(?:хв|год|дн|тиж|с)\.?$|^\d\d\.\d\d\.\d{4}$/i.test(line));
         const text = post.lines.slice(dateAt + 1).filter((line) => !/^[\d\s.,]+$|^(?:Перекласти|Перевести|Translate)$/.test(line)).join('\n');
-        if (author && text && !SELLER.test(text)) {
-          found.set(post.href, {
-            title: text.split('\n')[0].slice(0, 140), text, url: `https://www.threads.com${post.href}`, published: post.date,
-            source: 'Threads', author, kind: 'hot', lang: 'uk',
-          });
+        const lead = postLead(post.href, post.date, text);
+        if (lead) {
+          found.set(post.href, lead);
         }
       });
       if (!posts.length) {

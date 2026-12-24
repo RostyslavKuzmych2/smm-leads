@@ -9,7 +9,8 @@ import { collectAll } from './collected.mjs';
 import { open, password, seal } from './crypto.mjs';
 import { openings } from './openings.mjs';
 import { applyVerdict, junk, offeredManual, select } from './select.mjs';
-import { readThreads } from './threads.mjs';
+import { searchThreads } from './search.mjs';
+import { contactOf, inOffice, lowPay } from './wishes.mjs';
 
 const DAY = 864e5;
 const secret = password();
@@ -23,9 +24,7 @@ const manual = load('manual.json')?.value || { name: "{ім'я}", texts: {}, lea
 // Новини про відкриття змінюються повільно: читаємо їх раз на 5 годин.
 const openingsAt = previous?.value.openingsAt;
 const openingsDue = !openingsAt || now - Date.parse(openingsAt) > 5 * 36e5;
-const [{ leads: here, stats }, cold, threads] = await Promise.all([collectAll(), openingsDue ? openings(manual.name) : null, readThreads().catch((error) => ({
-  leads: [], stats: { threads: { read: 0, error: String(error.message).split('\n')[0].slice(0, 140) } },
-}))]);
+const [{ leads: here, stats }, cold, threads] = await Promise.all([collectAll(), openingsDue ? openings(manual.name) : null, searchThreads(previous?.value.threadsState, previous?.value.budget, now)]);
 here.push(...threads.leads);
 Object.assign(stats, threads.stats, cold?.stats || previous?.value.openingsStats);
 if (!Object.values(stats).some((item) => item.read > 0) && !pc) {
@@ -43,7 +42,8 @@ const manualUrls = new Set(manual.leads.map((lead) => lead.url));
 // rejected: адреси, які Claude уже відхилив, щоб не платити за них удруге.
 const rejected = Object.fromEntries(Object.entries(previous?.value.rejected || {}).filter(([, date]) => young(date)));
 const kept = new Map((previous?.value.leads || [])
-  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && current(lead) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
+  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && current(lead)
+    && (lead.kind === 'cold' || 'contact' in lead) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
 const print = (lead) => `${lead.source}${lead.name}`.toLowerCase().replace(/[^\p{L}]/gu, '');
 const seen = new Set();
 const candidates = [];
@@ -59,7 +59,7 @@ const candidates = [];
 });
 candidates.sort((a, b) => Number(b.rule) - Number(a.rule) || b.lead.published.localeCompare(a.lead.published));
 
-const { results, budget, problem } = await judge(candidates, previous?.value.budget, manual.name, new Date(now));
+const { results, budget, problem } = await judge(candidates, threads.budget, manual.name, new Date(now));
 let added = 0;
 candidates.forEach(({ lead, rule }) => {
   const verdict = results.get(lead.url);
@@ -79,9 +79,12 @@ candidates.forEach(({ lead, rule }) => {
 });
 
 const handmade = manual.leads.filter((lead) => (lead.kind === 'cold' ? young(lead.firstSeen, 45)
-  : young(lead.published) && offeredManual(lead)));
+  : young(lead.published) && offeredManual(lead) && !inOffice({ ...lead, title: lead.name, text: `${lead.need}\n${lead.note}\n${lead.why}` })
+    && !lowPay({ title: lead.name, text: lead.need })))
+  .map((lead) => (lead.kind === 'cold' ? lead : { ...lead, contact: contactOf({ ...lead, text: lead.need }) }));
 const data = { ...manual.texts, updated: new Date(now).toISOString(), stats, budget, rejected,
   name: manual.name, niches: config.niches.map(({ name, proof, ads }) => ({ name, proof, ads })),
+  threadsState: threads.state,
   openingsAt: cold ? new Date(now).toISOString() : openingsAt, openingsStats: cold?.stats || previous?.value.openingsStats,
   leads: [...handmade, ...kept.values()] };
 mkdirSync(join(root, 'site'), { recursive: true });
