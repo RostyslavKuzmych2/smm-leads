@@ -13,6 +13,9 @@ function message(lead, niche, name) {
     return `Hi! I'm ${name}, a freelance social media manager from Ukraine. I saw your post "${cut(lead.name, 80)}". I handle strategy, copy, Reels and Stories. Is it still open, and would a freelancer work for you? Happy to send my portfolio.`;
   }
   const proof = niche ? ` Уже працювала з ${niche.proof}.` : '';
+  if (lead.source === 'Threads') {
+    return `Вітаю! Я ${name}, SMM-спеціалістка. Побачила ваш допис у Threads, що шукаєте SMM.${proof} Роблю стратегію, тексти, Reels і Stories. Вам потрібне ведення повністю чи якась частина? Надішлю портфоліо.`;
+  }
   return MARKETS.has(lead.source)
     ? `Вітаю! Я ${name}, SMM-спеціалістка. Пишу щодо вашого завдання «${cut(lead.name, 80)}».${proof} Роблю стратегію, тексти, Reels і Stories. Ще актуально? Надішлю портфоліо.`
     : `Добрий день! Я ${name}, SMM-спеціалістка. Пишу щодо оголошення «${cut(lead.name, 80)}».${proof} Можу взяти ведення сторінок як підрядниця, не в штат. Вам підходить такий формат? Надішлю портфоліо.`;
@@ -47,15 +50,15 @@ export function select(raw, name, now = Date.now()) {
   const market = MARKETS.has(source.source);
   const city = (source.city || '').replace(/^UA\s*/, '');
   const lead = {
-    url: source.url, name: cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot',
-    city, tier: verdict === 'писати' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
+    url: source.url, name: source.source === 'Threads' ? `@${source.author}` : cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot',
+    city, tier: verdict === 'писати' || source.source === 'Threads' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
     note: [labels('-') && `Зверніть увагу: ${labels('-')}.`, market && 'Для відповіді на біржі може бути потрібен акаунт.'].filter(Boolean).join(' '),
   };
   const ready = { ...lead, msg: message(lead, niche, name) };
   return {
     lead: ready, text: source.text, experience: niche ? `працювала з ${niche.proof}` : '',
     // На біржах замовляють проєкт, а не працівника, тому нуль балів там не означає відмову.
-    rule: (verdict !== 'ні' || (REMOTE_CHANNEL.test(source.source) && points === 0) || (market && points === 0)) && !junk(ready),
+    rule: (source.source === 'Threads' || verdict !== 'ні' || (REMOTE_CHANNEL.test(source.source) && points === 0) || (market && points === 0)) && !junk(ready),
   };
 }
 
