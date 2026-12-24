@@ -3,8 +3,8 @@ import Anthropic from '@anthropic-ai/sdk';
 
 export const MODEL = 'claude-haiku-5-5';
 export const PRICE = { input: 0.10 / 1e6, output: 0.50 / 1e6 }; // запити до 100 тис. токенів
-export const MONTH_LIMIT = 4; // доларів
-const RUN_LIMIT = 150; // лідів за один запуск
+export const MONTH_LIMIT = 2; // доларів
+const RUN_LIMIT = 40; // лідів за один запуск
 const BATCH = 8;
 
 const SYSTEM = `Ти відбираєш клієнтів для SMM-спеціалістки з України. Вона працює віддалено як підрядниця.

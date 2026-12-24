@@ -5,7 +5,7 @@ import { config } from './lib.mjs';
 import { postLead } from './threads.mjs';
 
 const SEARCH_PRICE = 0.01;
-const EVERY = 3 * 36e5; // один пошук на 3 години, приблизно 2,4 долара на місяць
+const EVERY = 6 * 36e5; // один пошук на 6 годин, приблизно 1,2 долара на місяць
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 // Дата допису зашита в його адресі.
