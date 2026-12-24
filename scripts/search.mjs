@@ -5,7 +5,8 @@ import { config } from './lib.mjs';
 import { postLead } from './threads.mjs';
 
 const SEARCH_PRICE = 0.01;
-const EVERY = 12 * 36e5; // двічі на добу, приблизно 0,6 долара на місяць: свіжих дописів пошук знає мало
+const EVERY = 6 * 36e5; // чотири рази на добу, приблизно 1,2 долара на місяць
+const RESERVE = 0.5; // доларів на місяць лишаємо на відбір, пошук їх не чіпає
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 // Дата допису зашита в його адресі.
@@ -31,7 +32,7 @@ export async function searchThreads(state, spent, now = Date.now()) {
   if (!connected()) {
     return skip('ШІ не підключено');
   }
-  if (budget.usd >= MONTH_LIMIT || (state?.at && now - Date.parse(state.at) < EVERY)) {
+  if (budget.usd >= MONTH_LIMIT - RESERVE || (state?.at && now - Date.parse(state.at) < EVERY)) {
     return skip();
   }
   const turn = state?.turn || 0;
