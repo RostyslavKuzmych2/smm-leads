@@ -17,7 +17,7 @@ nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);col
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}table{border-collapse:collapse;width:100%;font-size:15px}
 td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}.wrap{overflow-x:auto}a{color:var(--acc)}
 .new{background:var(--acc);color:var(--bg);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;margin-left:8px}
-#lock input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:min(100%,320px)}#lock form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}[hidden]{display:none!important}
+#lock input,.card input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:min(100%,320px)}#lock form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}[hidden]{display:none!important}
 .steps{margin-top:10px}.step[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}.wait{color:var(--acc);font-weight:600}
 textarea{font:inherit;font-size:15px;width:100%;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 @media(max-width:600px){nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none}}
@@ -32,7 +32,7 @@ try{mem=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem));return true}catch{$('error').textContent='Не вдалося зберегти позначку в браузері.';return false}};
 const STEPS=[['wrote','✉️','Написала'],['replied','💬','Відповіли'],['client','🤝','Клієнт']],LABEL={...Object.fromEntries(STEPS.map(([k,,t])=>[k,t])),deleted:'Видалено',new:'Повернуто'};
 const state=l=>mem[l.url]?.state||'new';
-const mark=(l,next)=>{const m=mem[l.url]||{log:[]};mem[l.url]={...m,state:next,log:[...m.log,[next,new Date().toISOString()]],lead:next==='new'&&!m.note?undefined:l};save();redraw()};
+const mark=(l,next)=>{const m=mem[l.url]||{log:[]};mem[l.url]={...m,state:next,log:[...m.log,[next,new Date().toISOString()]],lead:next==='new'&&!m.note&&!l.own?undefined:l};save();redraw()};
 const waiting=l=>{const m=mem[l.url];return m?.state==='wrote'&&Date.now()-Date.parse(m.log.at(-1)[1])>3*864e5};
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null));return n};
 const link=(url,text)=>/^https:\/\//.test(url)?el('a',{href:url,target:'_blank',rel:'noopener noreferrer',textContent:text}):el('span',{textContent:text});
@@ -54,10 +54,21 @@ el('p',{className:'mute',textContent:[l.source,l.city,day(l.published)].filter(B
 waiting(l)?el('p',{className:'wait',textContent:'⏰ Минуло понад 3 дні без відповіді. Можна один раз нагадати.'}):null,
 l.need?el('p',{textContent:l.need}):null,l.why?el('p',{className:'why',textContent:l.why}):null,l.note?el('p',{className:'mute',textContent:l.note}):null,
 l.msg&&now!=='deleted'?el('div',{className:'msg',textContent:l.msg}):null,
-el('div',{className:'row'},l.msg&&now!=='deleted'?b:null,l.adUrl?link(l.adUrl,'Подивитися рекламу'):null),
+el('div',{className:'row'},l.msg&&now!=='deleted'?b:null,l.adUrl?link(l.adUrl,l.source==='Щойно відкрилися'?'Читати новину':'Подивитися рекламу'):null),
 el('div',{className:'row steps'},...(now==='deleted'?[]:steps),del),
 m?.log.length?el('p',{className:'mute',textContent:m.log.map(([k,at])=>`${LABEL[k]} ${day(at)}`).join(' → ')}):null,
 now==='new'&&!m?.note?null:note].filter(Boolean));return c}
+const adsUrl=q=>'https://www.facebook.com/ads/library/?'+new URLSearchParams({active_status:'active',ad_type:'all',country:'UA',q,search_type:'keyword_unordered',media_type:'all','publisher_platforms[0]':'instagram'});
+function addOwn(){const box=el('div',{className:'card'},el('h3',{textContent:'Знайти рекламу й додати клієнта'}),el('p',{className:'mute',textContent:'Відкрийте рекламу своєї ніші, виберіть бізнес і вставте посилання на його Instagram. Картка з текстом з\'явиться нижче.'}),
+el('div',{className:'row'},...D.niches.map(n=>link(adsUrl(n.ads),n.name))));
+const url=el('input',{placeholder:'instagram.com/назва або @назва',ariaLabel:'Instagram клієнта'}),kind=el('select',{ariaLabel:'Ніша'},...D.niches.map((n,i)=>el('option',{value:i,textContent:n.name}))),err=el('p',{className:'wait'});
+const form=el('form',{className:'row steps'},url,kind,el('button',{textContent:'➕ Додати'}));
+form.onsubmit=e=>{e.preventDefault();const h=(url.value.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?instagram\.com\/|@)?([\w.]{2,30})(?:[\/?].*)?$/i)||[])[1];if(!h){err.textContent='Не схоже на адресу в Instagram.';return}
+const n=D.niches[kind.value],at=new Date().toISOString(),l={url:`https://www.instagram.com/${h.toLowerCase()}/`,name:'@'+h.toLowerCase(),source:'Реклама в Instagram',published:at,firstSeen:at,kind:'cold',lang:'uk',tier:1,own:true,need:'',why:'Платять за рекламу',note:'Додайте в текст одну конкретну деталь із реклами або профілю.',
+msg:`Вітаю! Побачила вашу рекламу в Instagram. Я ${D.name}, SMM-спеціалістка, працювала з ${n.proof}. Підкажіть, хто у вас веде сторінку: ви самі чи є окрема людина? Якщо цікаво, надішлю приклади робіт.`};
+if(D.leads.some(x=>x.url.toLowerCase()===l.url)){err.textContent='Цей клієнт уже є у списку.';return}
+D.leads.push(l);mem[l.url]={state:'new',log:[],lead:l};save();redraw()};
+box.append(form,err);return box}
 const mine=()=>{const v=el('div',{},el('p',{textContent:'Усі, кому вже писали. Нотатки й позначки зберігаються лише в цьому браузері.'}));
 [['⏰ Варто нагадати',waiting],['🤝 Клієнти',l=>state(l)==='client'],['💬 Відповіли',l=>state(l)==='replied'],['✉️ Написала, чекаємо',l=>state(l)==='wrote'&&!waiting(l)]].forEach(([h,f])=>{
 const items=D.leads.filter(f);if(items.length)v.append(el('h2',{textContent:`${h} (${items.length})`}),...items.map(card))});
@@ -77,7 +88,7 @@ Object.entries(D.stats).sort((a,b)=>b[1].read-a[1].read).forEach(([k,s])=>tb.app
 v.append(el('div',{className:'wrap'},tb));return v};
 const tabs=()=>[['mine',`Мої клієнти (${sets.mine.length})`,mine],['ua',`Шукають зараз (${sets.ua.length})`,()=>list(sets.ua,'Ці люди й компанії самі написали, що їм потрібен SMM. Писати їм першими.')],
 ['en',`Іноземні (${sets.en.length})`,()=>list(sets.en,'Запити англійською. На біржах для відповіді потрібен акаунт.')],
-['cold',`Можна запропонувати (${sets.cold.length})`,()=>list(sets.cold,'Вони SMM не шукали, але мають рекламу або щойно відкрилися. Не більше 5 повідомлень на день, кожне трохи змінювати.')],
+['cold',`Можна запропонувати (${sets.cold.length})`,()=>{const v=list(sets.cold,'Вони SMM не шукали, але мають рекламу або щойно відкрилися. Не більше 5 повідомлень на день, кожне трохи змінювати.');v.firstChild.after(addOwn());return v}],
 ['texts','Відповіді клієнтам',texts],['trash',`Видалені (${sets.gone.length})`,trash],['about','Як це працює',about]];
 function sub(){const n=k=>D.leads.filter(l=>state(l)===k).length;document.getElementById('sub').textContent=`Оновлено ${new Date(D.updated).toLocaleString('uk-UA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}. Нових для перегляду ${n('new')}, написала ${n('wrote')}, відповіли ${n('replied')}, клієнтів ${n('client')}.`}
 function redraw(){sets=split();TABS=tabs();sub();show(tab,true)}

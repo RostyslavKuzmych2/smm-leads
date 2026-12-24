@@ -7,7 +7,8 @@ import { config, root } from './lib.mjs';
 import { judge } from './ai.mjs';
 import { collectAll } from './collected.mjs';
 import { open, password, seal } from './crypto.mjs';
-import { applyVerdict, junk, select } from './select.mjs';
+import { openings } from './openings.mjs';
+import { applyVerdict, junk, offeredManual, select } from './select.mjs';
 import { readThreads } from './threads.mjs';
 
 const DAY = 864e5;
@@ -19,11 +20,14 @@ const previous = load('state', 'data.json');
 const pc = load('state', 'pc.json')?.value;
 const manual = load('manual.json')?.value || { name: "{ім'я}", texts: {}, leads: [] };
 
-const [{ leads: here, stats }, threads] = await Promise.all([collectAll(), readThreads().catch((error) => ({
+// Новини про відкриття змінюються повільно: читаємо їх раз на 5 годин.
+const openingsAt = previous?.value.openingsAt;
+const openingsDue = !openingsAt || now - Date.parse(openingsAt) > 5 * 36e5;
+const [{ leads: here, stats }, cold, threads] = await Promise.all([collectAll(), openingsDue ? openings(manual.name) : null, readThreads().catch((error) => ({
   leads: [], stats: { threads: { read: 0, error: String(error.message).split('\n')[0].slice(0, 140) } },
 }))]);
 here.push(...threads.leads);
-Object.assign(stats, threads.stats);
+Object.assign(stats, threads.stats, cold?.stats || previous?.value.openingsStats);
 if (!Object.values(stats).some((item) => item.read > 0) && !pc) {
   throw new Error('жодне джерело не відповіло, список лишається попереднім');
 }
@@ -32,12 +36,14 @@ Object.entries(fromPc.stats).filter(([name, item]) => item.read && !stats[name]?
   stats[name] = { read: item.read, pc: true };
 });
 
-const young = (date) => now - Date.parse(date) < config.days * DAY;
+// Вакансії показуємо 10 днів, новини про відкриття 21 день.
+const young = (date, days = config.days) => now - Date.parse(date) < days * DAY;
+const current = (lead) => young(lead.published, lead.kind === 'cold' ? 21 : config.days);
 const manualUrls = new Set(manual.leads.map((lead) => lead.url));
 // rejected: адреси, які Claude уже відхилив, щоб не платити за них удруге.
 const rejected = Object.fromEntries(Object.entries(previous?.value.rejected || {}).filter(([, date]) => young(date)));
 const kept = new Map((previous?.value.leads || [])
-  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && young(lead.published) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
+  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && current(lead) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
 const print = (lead) => `${lead.source}${lead.name}`.toLowerCase().replace(/[^\p{L}]/gu, '');
 const seen = new Set();
 const candidates = [];
@@ -67,8 +73,17 @@ candidates.forEach(({ lead, rule }) => {
   }
 });
 
-const handmade = manual.leads.filter((lead) => now - Date.parse(lead.firstSeen) < 45 * DAY);
-const data = { ...manual.texts, updated: new Date(now).toISOString(), stats, budget, rejected, leads: [...handmade, ...kept.values()] };
+(cold?.leads || []).filter((lead) => !kept.has(lead.url) && !manualUrls.has(lead.url) && current(lead)).forEach((lead) => {
+  added++;
+  kept.set(lead.url, { ...lead, firstSeen: new Date(now).toISOString() });
+});
+
+const handmade = manual.leads.filter((lead) => (lead.kind === 'cold' ? young(lead.firstSeen, 45)
+  : young(lead.published) && offeredManual(lead)));
+const data = { ...manual.texts, updated: new Date(now).toISOString(), stats, budget, rejected,
+  name: manual.name, niches: config.niches.map(({ name, proof, ads }) => ({ name, proof, ads })),
+  openingsAt: cold ? new Date(now).toISOString() : openingsAt, openingsStats: cold?.stats || previous?.value.openingsStats,
+  leads: [...handmade, ...kept.values()] };
 mkdirSync(join(root, 'site'), { recursive: true });
 writeFileSync(join(root, 'site', 'data.json'), seal(data, secret, previous?.salt));
 copyFileSync(join(root, 'scripts', 'page.html'), join(root, 'site', 'index.html'));

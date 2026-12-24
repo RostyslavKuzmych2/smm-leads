@@ -29,8 +29,16 @@ const FLEXIBLE = /часткова зайнятість|контракт або 
 const REMOTE_CHANNEL = /@(?:workua_remote|robotaua_now_remote)$/;
 const OFF_TOPIC = /reddit|\bugc\b|відеограф|content writer|заблокован|розблокув|\bPA\b|personal assistant|\bC2\b|модельної зовнішності|фармер|УБТ|актор|ведуч(?:ий|а)|дизайнер інтер|technical content/i;
 const OTHER_JOB = /копірайтер(?!.*(?:threads|instagram))|продав(?:ець|ц)|з продажу|асистент керівника/i;
-export const junk = (lead) => lead.source === 'Bluesky' || OFF_TOPIC.test(`${lead.name}\n${lead.need}`) || OTHER_JOB.test(lead.name)
-  || (!FLEXIBLE.test(lead.why) && (REMOTE_CHANNEL.test(lead.source) ? HARD_STAFF : STAFF).test(lead.note));
+// Лише ведення соцмереж і таргет: зйомка, монтаж, тексти й загальний маркетинг без SMM не потрібні.
+const SERVICE = /smm|смм|соц(?:іальн\S*|\.)?\s*мереж|соцмереж|social media|таргет|(?:meta|facebook|instagram) ads|(?:веденн|вести|веде|manag|setup)\S*.{0,40}(?:instagram|інстаграм|threads|tiktok|сторін)|(?:instagram|інстаграм|threads|tiktok).{0,30}(?:manag|setup|веденн|specialist|спеціаліст)/iu;
+const offered = (lead) => SERVICE.test(lead.source === 'Threads' ? `${lead.name}\n${lead.need}` : lead.name);
+
+// Ручні записи описані своїми словами, тому для них ознак більше.
+export const offeredManual = (lead) => SERVICE.test(`${lead.name}\n${lead.need}`)
+  || /instagram|facebook|threads|stories|контент|просуванн/iu.test(lead.need);
+
+export const junk = (lead) => lead.kind !== 'cold' && (!offered(lead) || lead.source === 'Bluesky' || OFF_TOPIC.test(`${lead.name}\n${lead.need}`) || OTHER_JOB.test(lead.name)
+  || (!FLEXIBLE.test(lead.why) && (REMOTE_CHANNEL.test(lead.source) ? HARD_STAFF : STAFF).test(lead.note)));
 
 // null: не підходить за жорсткими правилами. rule: чи пропустили б його самі правила, без Claude.
 export function select(raw, name, now = Date.now()) {
@@ -43,6 +51,9 @@ export function select(raw, name, now = Date.now()) {
   }
   const { verdict, points, why } = fit(source);
   if (points === -9 && why.length === 1 && !/^[+-]/.test(why[0])) {
+    return null;
+  }
+  if (!SERVICE.test(source.source === 'Threads' ? source.text : source.title)) {
     return null;
   }
   const niche = nicheOf(source.title, source.text.slice(0, 700));
