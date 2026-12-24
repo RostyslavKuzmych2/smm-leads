@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Клієнти для SMM</title>
+<style>
+:root{--bg:#f6f5f8;--card:#fff;--ink:#211d2b;--mute:#6a6478;--line:#e2dfe8;--acc:#8a2f63;--soft:#f6e9f0;--ok:#1f6b4a}
+@media(prefers-color-scheme:dark){:root{--bg:#17151c;--card:#211e28;--ink:#eeebf3;--mute:#a59fb3;--line:#383342;--acc:#ec9cc4;--soft:#382634;--ok:#7fd0a8}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 16px 80px}h1{font-size:28px;margin:0 0 4px;line-height:1.2}h2{font-size:19px;margin:28px 0 8px}
+p{margin:6px 0}.mute{color:var(--mute);font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 12px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}
+button,select{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.card.done{opacity:.6}.card h3{margin:0;font-size:18px;line-height:1.3}.card h3 a{color:var(--acc)}
+.why{color:var(--ok);font-size:15px}.msg{background:var(--soft);border-radius:8px;padding:12px;margin:10px 0;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}.wrap{overflow-x:auto}a{color:var(--acc)}
+.new{background:var(--acc);color:var(--bg);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;margin-left:8px}
+#lock input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:min(100%,320px)}#lock form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}[hidden]{display:none!important}
+.steps{margin-top:10px}.step[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}.wait{color:var(--acc);font-weight:600}
+textarea{font:inherit;font-size:15px;width:100%;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+@media(max-width:600px){nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{flex:none}}
+</style></head><body><main>
+<h1>Клієнти для SMM</h1><p class="mute" id="sub"></p>
+<section id="lock" hidden><form><input type="password" aria-label="Пароль" placeholder="Пароль" autocomplete="current-password" required><button>Відкрити</button></form><p>Пароль потрібно ввести один раз на цьому пристрої.</p></section><p id="error" role="alert"></p>
+<nav role="tablist" id="tabs"></nav><div id="view"></div>
+</main><script>
+let D=null,sets={},TABS=[],tab="ua";
+const KEY='smm-leads-progress';let mem={};
+try{mem=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem));return true}catch{$('error').textContent='Не вдалося зберегти позначку в браузері.';return false}};
+const STEPS=[['wrote','✉️','Написала'],['replied','💬','Відповіли'],['client','🤝','Клієнт']],LABEL={...Object.fromEntries(STEPS.map(([k,,t])=>[k,t])),deleted:'Видалено',new:'Повернуто'};
+const state=l=>mem[l.url]?.state||'new';
+const mark=(l,next)=>{const m=mem[l.url]||{log:[]};mem[l.url]={...m,state:next,log:[...m.log,[next,new Date().toISOString()]],lead:next==='new'&&!m.note?undefined:l};save();redraw()};
+const waiting=l=>{const m=mem[l.url];return m?.state==='wrote'&&Date.now()-Date.parse(m.log.at(-1)[1])>3*864e5};
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null));return n};
+const link=(url,text)=>/^https:\/\//.test(url)?el('a',{href:url,target:'_blank',rel:'noopener noreferrer',textContent:text}):el('span',{textContent:text});
+const day=s=>s?s.slice(0,10).split('-').reverse().join('.'):'';
+const fresh=l=>!l.manual&&Date.now()-Date.parse(l.firstSeen)<864e5;
+const group=l=>fresh(l)?0:l.tier;
+const of=f=>D.leads.filter(l=>state(l)==='new'&&f(l)).sort((a,b)=>group(a)-group(b)||(b.published||'').localeCompare(a.published||''));
+const split=()=>({mine:D.leads.filter(l=>['wrote','replied','client'].includes(state(l))),gone:D.leads.filter(l=>state(l)==='deleted'),ua:of(l=>l.kind==='hot'&&l.lang==='uk'),en:of(l=>l.lang==='en'),cold:of(l=>l.kind==='cold')});
+async function copy(text,btn){let ok=true;try{await navigator.clipboard.writeText(text)}catch{const t=el('textarea',{value:text});document.body.append(t);t.select();ok=document.execCommand('copy');t.remove()}
+const old=btn.textContent;btn.textContent=ok?'Скопійовано':'Не вдалося, виділіть текст';setTimeout(()=>btn.textContent=old,1500)}
+function card(l){const c=el('article',{className:'card'}),m=mem[l.url],now=state(l);
+const b=el('button',{textContent:'📋 Копіювати текст'});b.onclick=()=>copy(l.msg,b);
+const steps=STEPS.map(([k,icon,t])=>{const x=el('button',{textContent:`${icon} ${t}`,className:'step',ariaPressed:String(now===k)});x.onclick=()=>mark(l,now===k?'new':k);return x});
+const del=el('button',{textContent:now==='deleted'?'↩️ Повернути':'🗑️ Видалити'});del.onclick=()=>mark(l,now==='deleted'?'new':'deleted');
+const note=el('textarea',{rows:2,value:m?.note||'',placeholder:'Нотатка: про що домовились, ціна, коли нагадати',ariaLabel:'Нотатка'});
+note.onchange=()=>{mem[l.url]={log:[],state:'new',...mem[l.url],note:note.value.trim(),lead:l};save()};
+c.append(...[el('h3',{},link(l.url,l.name),fresh(l)&&now==='new'?el('span',{className:'new',textContent:'нове'}):null),
+el('p',{className:'mute',textContent:[l.source,l.city,day(l.published)].filter(Boolean).join(' · ')}),
+waiting(l)?el('p',{className:'wait',textContent:'⏰ Минуло понад 3 дні без відповіді. Можна один раз нагадати.'}):null,
+l.need?el('p',{textContent:l.need}):null,l.why?el('p',{className:'why',textContent:l.why}):null,l.note?el('p',{className:'mute',textContent:l.note}):null,
+l.msg&&now!=='deleted'?el('div',{className:'msg',textContent:l.msg}):null,
+el('div',{className:'row'},l.msg&&now!=='deleted'?b:null,l.adUrl?link(l.adUrl,'Подивитися рекламу'):null),
+el('div',{className:'row steps'},...(now==='deleted'?[]:steps),del),
+m?.log.length?el('p',{className:'mute',textContent:m.log.map(([k,at])=>`${LABEL[k]} ${day(at)}`).join(' → ')}):null,
+now==='new'&&!m?.note?null:note].filter(Boolean));return c}
+const mine=()=>{const v=el('div',{},el('p',{textContent:'Усі, кому вже писали. Нотатки й позначки зберігаються лише в цьому браузері.'}));
+[['⏰ Варто нагадати',waiting],['🤝 Клієнти',l=>state(l)==='client'],['💬 Відповіли',l=>state(l)==='replied'],['✉️ Написала, чекаємо',l=>state(l)==='wrote'&&!waiting(l)]].forEach(([h,f])=>{
+const items=D.leads.filter(f);if(items.length)v.append(el('h2',{textContent:`${h} (${items.length})`}),...items.map(card))});
+if(v.children.length===1)v.append(el('p',{textContent:'Поки порожньо. Натисніть «Написала» на картці, і клієнт з\'явиться тут.'}));return v};
+const trash=()=>el('div',{},el('p',{textContent:'Видалені можна повернути.'}),...D.leads.filter(l=>state(l)==='deleted').map(card));
+const list=(items,intro)=>{const v=el('div',{},el('p',{textContent:intro}));let t=-1;
+items.forEach(l=>{if(group(l)!==t){t=group(l);v.append(el('h2',{textContent:['Нові за добу','Почати з цих','Перевірити умови'][t]}))}v.append(card(l))});return v};
+const texts=()=>{const v=el('div',{},el('p',{textContent:'Відповіді, коли клієнт уже написав. Слова у фігурних дужках замінити своїми.'}));
+[['Відповіді',D.replies],['Нагадування',D.remind],['Відповіді англійською',D.enReplies]].forEach(([h,o])=>{v.append(el('h2',{textContent:h}));
+Object.entries(o).forEach(([k,val])=>{const c=el('div',{className:'card'},el('h3',{textContent:k}));[val].flat().forEach(t=>{const b=el('button',{textContent:'Копіювати текст'});b.onclick=()=>copy(t,b);c.append(el('div',{className:'msg',textContent:t}),b)});v.append(c)})});
+v.append(el('h2',{textContent:'Що запитати в клієнта'}),el('ol',{},...D.brief.map(t=>el('li',{textContent:t}))));return v};
+const NAMES={olx:'OLX',djinni:'Djinni',dou:'DOU',happymonday:'Happy Monday',grc:'GRC',jobsua:'Jobs.ua',cases:'CASES',himalayas:'Himalayas',jobicy:'Jobicy',dynamite:'Dynamite Jobs',jobspresso:'Jobspresso',weworkremotely:'We Work Remotely',freelanceua:'Freelance.ua',freelancersinua:'Freelancers.in.ua',prostir:'Громадський простір',tenderinua:'Tender.in.ua',freelancercom:'Freelancer.com',peopleperhour:'PeoplePerHour',newsOwners:'Новини про новий бізнес',villageOpenings:'The Village, нові заклади',veteranFund:'Ветеранський фонд',veteranCatalog:'Каталог ветеранського бізнесу',vatra:'Vatra',nashyPoland:'Наші в Польщі',bluesky:'Bluesky'};
+const about=()=>{const v=el('div',{},el('p',{textContent:`Список оновлюється приблизно щогодини. Під час останнього оновлення прочитано джерел: ${Object.values(D.stats).filter(x=>x.read).length} із ${Object.keys(D.stats).length}.`}),
+el('h2',{textContent:'Що варто знати'}),el('ul',{},...['Нові запити відбирає й описує Claude, тому помилки трапляються. Перед відправленням прочитайте оголошення й підправте текст.','Threads і рекламу в Instagram переглядаємо вручну, вони оновлюються рідше.','Профілі холодних клієнтів в Instagram не переглядалися: видно лише їхню рекламу або новину про відкриття.','Чи запити ще актуальні, невідомо, поки не напишеш.','Reddit і групи Facebook без входу не відкрилися. LinkedIn автоматично не читали: правила сайту це забороняють.','Позначки й нотатки зберігаються лише в цьому браузері на цьому пристрої. Якщо очистити дані браузера, вони зникнуть.'].map(t=>el('li',{textContent:t}))),el('h2',{textContent:'Скільки дало кожне джерело'}));
+const tb=el('table',{},el('tr',{},el('th',{textContent:'Джерело'}),el('th',{textContent:'Прочитано записів'})));
+Object.entries(D.stats).sort((a,b)=>b[1].read-a[1].read).forEach(([k,s])=>tb.append(el('tr',{},el('td',{textContent:NAMES[k]||k}),el('td',{textContent:s.error?'не відповіло':s.read}))));
+v.append(el('div',{className:'wrap'},tb));return v};
+const tabs=()=>[['mine',`Мої клієнти (${sets.mine.length})`,mine],['ua',`Шукають зараз (${sets.ua.length})`,()=>list(sets.ua,'Ці люди й компанії самі написали, що їм потрібен SMM. Писати їм першими.')],
+['en',`Іноземні (${sets.en.length})`,()=>list(sets.en,'Запити англійською. На біржах для відповіді потрібен акаунт.')],
+['cold',`Можна запропонувати (${sets.cold.length})`,()=>list(sets.cold,'Вони SMM не шукали, але мають рекламу або щойно відкрилися. Не більше 5 повідомлень на день, кожне трохи змінювати.')],
+['texts','Відповіді клієнтам',texts],['trash',`Видалені (${sets.gone.length})`,trash],['about','Як це працює',about]];
+function sub(){const n=k=>D.leads.filter(l=>state(l)===k).length;document.getElementById('sub').textContent=`Оновлено ${new Date(D.updated).toLocaleString('uk-UA',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}. Нових для перегляду ${n('new')}, написала ${n('wrote')}, відповіли ${n('replied')}, клієнтів ${n('client')}.`}
+function redraw(){sets=split();TABS=tabs();sub();show(tab,true)}
+function show(id,stay){tab=id;document.getElementById('tabs').replaceChildren(...TABS.map(([k,t])=>{const b=el('button',{textContent:t,role:'tab',ariaSelected:String(k===id)});b.onclick=()=>show(k);return b}));
+document.getElementById('view').replaceChildren(TABS.find(t=>t[0]===id)[2]());if(!stay)scrollTo(0,0)}
+const $=id=>document.getElementById(id),b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)),PASS='smm-leads-password';
+let box=null;
+async function decrypt(box,pass){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(box.salt),iterations:box.iterations},base,{name:'AES-GCM',length:256},false,['decrypt']);
+return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(box.iv)},key,b64(box.data))))}
+async function refresh(){let next;try{const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;next=await r.json()}
+catch{$('error').textContent='Не вдалося завантажити список. Перевірте інтернет і оновіть сторінку.';return}
+$('error').textContent='';if(box&&box.iv===next.iv)return;box=next;const pass=localStorage.getItem(PASS);if(pass)await unlock(pass);else $('lock').hidden=false}
+async function unlock(pass){let data;try{data=await decrypt(box,pass)}catch{localStorage.removeItem(PASS);$('lock').hidden=false;$('error').textContent='Пароль не підійшов.';return}
+localStorage.setItem(PASS,pass);$('error').textContent='';$('lock').hidden=true;D=data;
+const urls=new Set(D.leads.map(l=>l.url));Object.values(mem).forEach(m=>{if(m.lead&&!urls.has(m.lead.url))D.leads.push(m.lead)});
+if(document.activeElement?.tagName!=='TEXTAREA')redraw()}
+document.querySelector('#lock form').onsubmit=e=>{e.preventDefault();unlock(e.target.querySelector('input').value.trim())};
+refresh();setInterval(refresh,6e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+</script></body></html>

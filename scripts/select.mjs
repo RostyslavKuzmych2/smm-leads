@@ -1,0 +1,53 @@
+// Відбір і оформлення автоматичних лідів.
+import { nicheOf, rejectReason } from './lib.mjs';
+import { fit } from './sources/jobboards.mjs';
+
+const MARKETS = new Set(['Freelance.ua', 'Freelancers.in.ua', 'Freelancehunt', 'Freelancer.com', 'PeoplePerHour', 'Громадський простір', 'Tender.in.ua']);
+const langOf = (lead) => lead.lang || (/[а-яіїєґ]{4}/i.test(lead.text) ? 'uk' : 'en');
+const squash = (text) => text.replace(/\s+/g, ' ').trim();
+const cut = (text, max) => (text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, '')}…`);
+const reachable = (country) => !country || /весь світ|Україна|^UA\b|ukraine|worldwide|anywhere|europe|emea|не вказано/i.test(country);
+
+function message(lead, niche, name) {
+  if (lead.lang === 'en') {
+    return `Hi! I'm ${name}, a freelance social media manager from Ukraine. I saw your post "${cut(lead.name, 80)}". I handle strategy, copy, Reels and Stories. Is it still open, and would a freelancer work for you? Happy to send my portfolio.`;
+  }
+  const proof = niche ? ` Уже працювала з ${niche.proof}.` : '';
+  return MARKETS.has(lead.source)
+    ? `Вітаю! Я ${name}, SMM-спеціалістка. Пишу щодо вашого завдання «${cut(lead.name, 80)}».${proof} Роблю стратегію, тексти, Reels і Stories. Ще актуально? Надішлю портфоліо.`
+    : `Добрий день! Я ${name}, SMM-спеціалістка. Пишу щодо оголошення «${cut(lead.name, 80)}».${proof} Можу взяти ведення сторінок як підрядниця, не в штат. Вам підходить такий формат? Надішлю портфоліо.`;
+}
+
+// null: не підходить за жорсткими правилами. rule: чи пропустили б його самі правила, без Claude.
+export function select(raw, name, now = Date.now()) {
+  if (raw.kind && raw.kind !== 'hot') {
+    return null;
+  }
+  const source = { ...raw, title: squash(raw.title || ''), text: raw.text || '' };
+  if (!/^https:\/\//.test(source.url || '') || !source.title || rejectReason(source, now) || !reachable(source.country)) {
+    return null;
+  }
+  const { verdict, points, why } = fit(source);
+  if (points === -9 && why.length === 1 && !/^[+-]/.test(why[0])) {
+    return null;
+  }
+  const niche = nicheOf(source.title, source.text.slice(0, 700));
+  const labels = (sign) => why.filter((item) => item.startsWith(sign)).map((item) => item.replace(/^\S+ /, '')).join(', ');
+  const market = MARKETS.has(source.source);
+  const city = (source.city || '').replace(/^UA\s*/, '');
+  const lead = {
+    url: source.url, name: cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot',
+    city, tier: verdict === 'писати' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
+    note: [labels('-') && `Зверніть увагу: ${labels('-')}.`, market && 'Для відповіді на біржі може бути потрібен акаунт.'].filter(Boolean).join(' '),
+  };
+  return {
+    lead: { ...lead, msg: message(lead, niche, name) }, text: source.text, experience: niche ? `працювала з ${niche.proof}` : '',
+    // На біржах замовляють проєкт, а не працівника, тому нуль балів там не означає відмову.
+    rule: verdict !== 'ні' || (market && points === 0),
+  };
+}
+
+export const applyVerdict = (lead, item) => ({
+  ...lead, tier: item.verdict === 'yes' ? 1 : 2, name: item.name || lead.name, need: item.need || lead.need, why: item.why, note: item.note,
+  msg: item.msg || lead.msg, ai: true,
+});

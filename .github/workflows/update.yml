@@ -1,0 +1,59 @@
+name: update
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Previous list
+        run: |
+          mkdir -p state
+          for branch in data pc; do
+            found=$(git ls-remote --heads origin "$branch")
+            if [ -n "$found" ]; then
+              git fetch -q --depth 1 origin "$branch"
+              git show "FETCH_HEAD:$branch.json" > "state/$branch.json"
+            fi
+          done
+      - run: npm ci
+      - name: Collect
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scripts/update.mjs
+      - name: Save list
+        run: |
+          mkdir -p "$RUNNER_TEMP/data" && cp site/data.json "$RUNNER_TEMP/data/" && cd "$RUNNER_TEMP/data"
+          git init -q -b data
+          git add data.json
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "update list"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v4
+      # GitHub вимикає розклад після 60 днів без змін у репозиторії; повторне ввімкнення скидає цей відлік.
+      - name: Keep schedule on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
