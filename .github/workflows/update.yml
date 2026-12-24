@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: ${{ steps.pages.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,7 +49,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # GitHub інколи не одразу бачить щойно завантажений файл, тому публікація має другу спробу.
       - id: pages
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v4
       # GitHub вимикає розклад після 60 днів без змін у репозиторії; повторне ввімкнення скидає цей відлік.
       - name: Keep schedule on
