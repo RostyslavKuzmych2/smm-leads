@@ -38,8 +38,18 @@ const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(t
 const link=(url,text)=>/^https:\/\//.test(url)?el('a',{href:url,target:'_blank',rel:'noopener noreferrer',textContent:text}):el('span',{textContent:text});
 const day=s=>s?s.slice(0,10).split('-').reverse().join('.'):'';
 const fresh=l=>!l.manual&&Date.now()-Date.parse(l.firstSeen)<864e5;
-const group=l=>fresh(l)?0:l.tier;
-const of=f=>D.leads.filter(l=>state(l)==='new'&&f(l)).sort((a,b)=>group(a)-group(b)||(b.published||'').localeCompare(a.published||''));
+// Бал картки: спершу наскільки підходить, потім наскільки свіжа.
+const DIRECT=/Threads|OLX|Freelance|PeoplePerHour|Telegram/i;
+const score=l=>{const days=Math.max(0,(Date.now()-Date.parse(l.published||l.firstSeen))/864e5),text=`${l.why||''} ${l.note||''}`;
+let n=l.tier===1?40:0;
+if(l.kind==='cold')return n+(l.own?30:0)+(l.source==='Щойно відкрилися'?15:0)+(/instagram\.com/.test(l.url)?10:0)-days*1.5;
+if(DIRECT.test(l.source))n+=12;
+if(/портфоліо|ніша|досвід/i.test(l.why||''))n+=10;
+if(/неповна|part-time|гнучк|віддален/i.test(`${l.name} ${l.need} ${text}`))n+=6;
+if(/(?<!не)повна зайнятість|соцпакет|в офісі|разове/i.test(text))n-=14;
+return n-days*4};
+const TOP=5;
+const of=f=>D.leads.filter(l=>state(l)==='new'&&f(l)).sort((a,b)=>score(b)-score(a));
 const split=()=>({mine:D.leads.filter(l=>['wrote','replied','client'].includes(state(l))),gone:D.leads.filter(l=>state(l)==='deleted'),ua:of(l=>l.kind==='hot'&&l.lang==='uk'),en:of(l=>l.lang==='en'),cold:of(l=>l.kind==='cold')});
 async function copy(text,btn){let ok=true;try{await navigator.clipboard.writeText(text)}catch{const t=el('textarea',{value:text});document.body.append(t);t.select();ok=document.execCommand('copy');t.remove()}
 const old=btn.textContent;btn.textContent=ok?'Скопійовано':'Не вдалося, виділіть текст';setTimeout(()=>btn.textContent=old,1500)}
@@ -74,8 +84,8 @@ const mine=()=>{const v=el('div',{},el('p',{textContent:'Усі, кому вже
 const items=D.leads.filter(f);if(items.length)v.append(el('h2',{textContent:`${h} (${items.length})`}),...items.map(card))});
 if(v.children.length===1)v.append(el('p',{textContent:'Поки порожньо. Натисніть «Написала» на картці, і клієнт з\'явиться тут.'}));return v};
 const trash=()=>el('div',{},el('p',{textContent:'Видалені можна повернути.'}),...D.leads.filter(l=>state(l)==='deleted').map(card));
-const list=(items,intro)=>{const v=el('div',{},el('p',{textContent:intro}));let t=-1;
-items.forEach(l=>{if(group(l)!==t){t=group(l);v.append(el('h2',{textContent:['Нові за добу','Почати з цих','Перевірити умови'][t]}))}v.append(card(l))});return v};
+const list=(items,intro)=>{const v=el('div',{},el('p',{textContent:intro}));
+items.forEach((l,i)=>{if(i===0||i===TOP)v.append(el('h2',{textContent:i?'Далі за списком':'Почати з цих'}));v.append(card(l))});return v};
 const texts=()=>{const v=el('div',{},el('p',{textContent:'Відповіді, коли клієнт уже написав. Слова у фігурних дужках замінити своїми.'}));
 [['Відповіді',D.replies],['Нагадування',D.remind],['Відповіді англійською',D.enReplies]].forEach(([h,o])=>{v.append(el('h2',{textContent:h}));
 Object.entries(o).forEach(([k,val])=>{const c=el('div',{className:'card'},el('h3',{textContent:k}));[val].flat().forEach(t=>{const b=el('button',{textContent:'Копіювати текст'});b.onclick=()=>copy(t,b);c.append(el('div',{className:'msg',textContent:t}),b)});v.append(c)})});
