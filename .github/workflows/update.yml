@@ -37,7 +37,11 @@ jobs:
       - name: Collect
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Вхід у Claude без ключа: правило приймає лише цей репозиторій і гілку main. Це ідентифікатори, не секрети.
+          ANTHROPIC_FEDERATION_RULE_ID: fdrl_01ACUXaCWnBRmSUVMnv8BFVe
+          ANTHROPIC_ORGANIZATION_ID: a61a2a8c-e3a7-8198-8000-06bbcd0a31da
+          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01EaCZyMGsmoEQJfFFdhxPKR
+          ANTHROPIC_WORKSPACE_ID: wrkspc_01AthYYLEjDfsW7NiDzWRZJ6
         run: node scripts/update.mjs
       - name: Save list
         run: |

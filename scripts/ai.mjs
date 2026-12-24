@@ -31,6 +31,24 @@ const SCHEMA = {
   } } },
 };
 
+const signIn = () => process.env.ANTHROPIC_FEDERATION_RULE_ID && process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+export const connected = () => Boolean(process.env.ANTHROPIC_API_KEY || signIn());
+
+// Один клієнт на запуск: токен GitHub приймають лише раз і він живе кілька хвилин, тому беремо його перед першим запитом.
+let client;
+export const getClient = () => (client ??= (async () => {
+  if (signIn()) {
+    const response = await fetch(`${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${encodeURIComponent('https://api.anthropic.com')}`, {
+      headers: { authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }, signal: AbortSignal.timeout(20e3),
+    });
+    if (!response.ok) {
+      throw new Error(`GitHub не видав токен: ${response.status}`);
+    }
+    process.env.ANTHROPIC_IDENTITY_TOKEN = (await response.json()).value;
+  }
+  return new Anthropic({ maxRetries: 2, timeout: 120e3 });
+})());
+
 export function monthBudget(spent, now) {
   const month = now.toISOString().slice(0, 7);
   return spent?.month === month ? { ...spent } : { month, usd: 0 };
@@ -41,10 +59,9 @@ export async function judge(candidates, spent, name, now = new Date()) {
   const budget = monthBudget(spent, now);
   const results = new Map();
   let problem = '';
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return { results, budget, problem: 'немає ключа, працюють лише правила' };
+  if (!connected()) {
+    return { results, budget, problem: 'ШІ не підключено, працюють лише правила' };
   }
-  const client = new Anthropic({ maxRetries: 2, timeout: 120e3 });
   const queue = candidates.slice(0, RUN_LIMIT);
   for (let from = 0; from < queue.length; from += BATCH) {
     if (budget.usd >= MONTH_LIMIT) {
@@ -56,7 +73,7 @@ export async function judge(candidates, spent, name, now = new Date()) {
       id, title: lead.name, source: lead.source, city: lead.city, experience, text: body.slice(0, 2500),
     }));
     try {
-      const response = await client.messages.create({
+      const response = await (await getClient()).messages.create({
         model: MODEL, max_tokens: 12000, system: SYSTEM,
         output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
         messages: [{ role: 'user', content: JSON.stringify(input) }],

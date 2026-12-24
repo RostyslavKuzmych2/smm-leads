@@ -1,6 +1,6 @@
 // Дописи Threads через вебпошук Claude: працює із серверів GitHub, без ноутбука й без входу в акаунт.
 import Anthropic from '@anthropic-ai/sdk';
-import { MODEL, MONTH_LIMIT, PRICE, monthBudget } from './ai.mjs';
+import { MODEL, MONTH_LIMIT, PRICE, connected, getClient, monthBudget } from './ai.mjs';
 import { config } from './lib.mjs';
 import { postLead } from './threads.mjs';
 
@@ -28,8 +28,8 @@ export function readResults(content) {
 export async function searchThreads(state, spent, now = Date.now()) {
   const budget = monthBudget(spent, new Date(now));
   const skip = (error) => ({ leads: [], state, budget, stats: error ? { threads: { read: 0, error } } : state?.stats || {} });
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return skip('потрібен ключ ШІ');
+  if (!connected()) {
+    return skip('ШІ не підключено');
   }
   if (budget.usd >= MONTH_LIMIT || (state?.at && now - Date.parse(state.at) < EVERY)) {
     return skip();
@@ -38,7 +38,7 @@ export async function searchThreads(state, spent, now = Date.now()) {
   const query = config.threadsSearch[turn % config.threadsSearch.length];
   const next = { at: new Date(now).toISOString(), turn: turn + 1 };
   try {
-    const response = await new Anthropic({ maxRetries: 1, timeout: 120e3 }).messages.create({
+    const response = await (await getClient()).messages.create({
       model: MODEL, max_tokens: 2000, output_config: { effort: 'low' },
       tools: [{
         type: 'web_search_20260318', name: 'web_search', max_uses: 1, allowed_domains: ['threads.com'], allowed_callers: ['direct'],
