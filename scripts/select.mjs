@@ -53,9 +53,12 @@ export function select(raw, name, now = Date.now()) {
     return null;
   }
   const { verdict, points, why } = fit(source);
-  if (points === -9 && why.length === 1 && !/^[+-]/.test(why[0])) {
+  // Стоп-слово в заголовку: відмова одразу. Лише в тексті: вирішує ШІ, самі правила такий запис не показують.
+  const stopped = ({ points: sum, why: reasons }) => sum === -9 && reasons.length === 1 && !/^[+-]/.test(reasons[0]);
+  if (stopped(fit({ ...source, text: '' }))) {
     return null;
   }
+  const doubtful = stopped({ points, why });
   if (!SERVICE.test(source.source === 'Threads' ? source.text : source.title)) {
     return null;
   }
@@ -65,18 +68,18 @@ export function select(raw, name, now = Date.now()) {
   const city = (source.city || '').replace(/^UA\s*/, '');
   const lead = {
     url: source.url, name: source.source === 'Threads' ? `@${source.author}` : cut(source.title, 120), source: source.source, published: source.published, lang: langOf(source), kind: 'hot', contact: contactOf(source),
-    city, tier: verdict === 'писати' || source.source === 'Threads' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
+    city, tier: verdict === 'писати' || source.source === 'Threads' ? 1 : 2, type: market || source.source === 'Threads' ? 'order' : 'job', need: cut(squash(source.text), 420), why: labels('+'),
     note: [labels('-') && `Зверніть увагу: ${labels('-')}.`, market && 'Для відповіді на біржі може бути потрібен акаунт.'].filter(Boolean).join(' '),
   };
   const ready = { ...lead, msg: message(lead, niche, name) };
   return {
     lead: ready, text: source.text, experience: niche ? `працювала з ${niche.proof}` : '',
     // На біржах замовляють проєкт, а не працівника, тому нуль балів там не означає відмову.
-    rule: (source.source === 'Threads' || verdict !== 'ні' || (REMOTE_CHANNEL.test(source.source) && points === 0) || (market && points === 0)) && !junk(ready),
+    rule: !doubtful && (source.source === 'Threads' || verdict !== 'ні' || (REMOTE_CHANNEL.test(source.source) && points === 0) || (market && points === 0)) && !junk(ready),
   };
 }
 
 export const applyVerdict = (lead, item) => ({
-  ...lead, tier: item.verdict === 'yes' ? 1 : 2, name: item.name || lead.name, need: item.need || lead.need, why: item.why, note: item.note,
+  ...lead, tier: item.verdict === 'yes' ? 1 : 2, type: item.type, name: item.name || lead.name, need: item.need || lead.need, why: item.why, note: item.note,
   msg: item.msg || lead.msg, ai: RULES,
 });

@@ -40,7 +40,7 @@ const young = (date, days = config.days) => now - Date.parse(date) < days * DAY;
 const current = (lead) => young(lead.published, lead.kind === 'cold' ? 21 : config.days);
 const manualUrls = new Set(manual.leads.map((lead) => lead.url));
 // rejected: адреси, які Claude уже відхилив, щоб не платити за них удруге.
-const rejected = Object.fromEntries(Object.entries(previous?.value.rejected || {}).filter(([, date]) => young(date)));
+const rejected = Object.fromEntries(Object.entries((previous?.value.rules === RULES && previous.value.rejected) || {}).filter(([, date]) => young(date)));
 const kept = new Map((previous?.value.leads || [])
   .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && current(lead)
     && (lead.kind === 'cold' || 'contact' in lead) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
@@ -82,7 +82,7 @@ const handmade = manual.leads.filter((lead) => (lead.kind === 'cold' ? young(lea
   : young(lead.published) && offeredManual(lead) && !inOffice({ ...lead, title: lead.name, text: `${lead.need}\n${lead.note}\n${lead.why}` })
     && !lowPay({ title: lead.name, text: lead.need })))
   .map((lead) => (lead.kind === 'cold' ? lead : { ...lead, contact: contactOf({ ...lead, text: lead.need }) }));
-const data = { ...manual.texts, updated: new Date(now).toISOString(), stats, budget, rejected,
+const data = { ...manual.texts, updated: new Date(now).toISOString(), stats, budget, rejected, rules: RULES,
   name: manual.name, niches: config.niches.map(({ name, proof, ads }) => ({ name, proof, ads })),
   threadsState: threads.state,
   openingsAt: cold ? new Date(now).toISOString() : openingsAt, openingsStats: cold?.stats || previous?.value.openingsStats,

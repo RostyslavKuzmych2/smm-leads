@@ -32,7 +32,8 @@ export function rejectReason(lead, now = Date.now()) {
   if (rules.seller.test(head)) {
     return 'сам пропонує послуги';
   }
-  if (rules.reject.test(all)) {
+  // Лише заголовок і початок: «підтримуємо ЗСУ» в кінці вакансії не робить її військовою.
+  if (rules.reject.test(head)) {
     return 'небажана тема';
   }
   if (rules.russian.test(all) || (/[ыэъё]/i.test(all) && !/[іїєґ]/i.test(all))) {
