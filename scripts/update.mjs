@@ -4,7 +4,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, root } from './lib.mjs';
-import { judge } from './ai.mjs';
+import { RULES, judge } from './ai.mjs';
 import { collectAll } from './collected.mjs';
 import { open, password, seal } from './crypto.mjs';
 import { openings } from './openings.mjs';
@@ -49,7 +49,7 @@ const seen = new Set();
 const candidates = [];
 [...here, ...fromPc.leads].forEach((raw) => {
   const item = select(raw, manual.name, now);
-  if (!item || manualUrls.has(item.lead.url) || rejected[item.lead.url] || kept.get(item.lead.url)?.ai) {
+  if (!item || manualUrls.has(item.lead.url) || rejected[item.lead.url] || kept.get(item.lead.url)?.ai === RULES) {
     return;
   }
   if (!seen.has(item.lead.url) && !seen.has(print(item.lead))) {
@@ -66,7 +66,7 @@ candidates.forEach(({ lead, rule }) => {
   if (verdict?.verdict === 'no') {
     rejected[lead.url] = lead.published;
     kept.delete(lead.url);
-  } else if (verdict || rule) {
+  } else if (verdict || (rule && !kept.get(lead.url)?.ai)) {
     const firstSeen = kept.get(lead.url)?.firstSeen || new Date(now).toISOString();
     added += kept.has(lead.url) ? 0 : 1;
     kept.set(lead.url, { ...(verdict ? applyVerdict(lead, verdict) : lead), firstSeen });

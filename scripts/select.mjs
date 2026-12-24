@@ -1,4 +1,5 @@
 // Відбір і оформлення автоматичних лідів.
+import { RULES } from './ai.mjs';
 import { nicheOf, rejectReason } from './lib.mjs';
 import { fit } from './sources/jobboards.mjs';
 import { contactOf, inOffice, lowPay } from './wishes.mjs';
@@ -77,5 +78,5 @@ export function select(raw, name, now = Date.now()) {
 
 export const applyVerdict = (lead, item) => ({
   ...lead, tier: item.verdict === 'yes' ? 1 : 2, name: item.name || lead.name, need: item.need || lead.need, why: item.why, note: item.note,
-  msg: item.msg || lead.msg, ai: true,
+  msg: item.msg || lead.msg, ai: RULES,
 });
