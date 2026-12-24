@@ -21,10 +21,10 @@ const previous = load('state', 'data.json');
 const pc = load('state', 'pc.json')?.value;
 const manual = load('manual.json')?.value || { name: "{ім'я}", texts: {}, leads: [] };
 
-// Новини про відкриття змінюються повільно: читаємо їх раз на 5 годин.
+// Новини про відкриття й каталоги змінюються повільно: читаємо їх раз на 3 години.
 const openingsAt = previous?.value.openingsAt;
-const openingsDue = !openingsAt || now - Date.parse(openingsAt) > 5 * 36e5;
-const [{ leads: here, stats }, cold, threads] = await Promise.all([collectAll(), openingsDue ? openings(manual.name) : null, searchThreads(previous?.value.threadsState, previous?.value.budget, now)]);
+const openingsDue = !openingsAt || !previous.value.openingsStats?.easyweek || now - Date.parse(openingsAt) > 3 * 36e5;
+const [{ leads: here, stats }, cold, threads] = await Promise.all([collectAll(), openingsDue ? openings(manual.name, new Set((previous?.value.leads || []).map((lead) => lead.adUrl))) : null, searchThreads(previous?.value.threadsState, previous?.value.budget, now)]);
 here.push(...threads.leads);
 Object.assign(stats, threads.stats, cold?.stats || previous?.value.openingsStats);
 if (!Object.values(stats).some((item) => item.read > 0) && !pc) {

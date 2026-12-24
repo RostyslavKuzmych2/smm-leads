@@ -85,7 +85,7 @@ function dedupeStories(list) {
 // ---------- 2. The Village: нові заклади, у тексті є Instagram ----------
 const NOT_SMALL = /макдональд|mcdonald|сільпо|lviv croissants|зачиня|закрива|паузу|мішлен|michelin|промо/i;
 
-async function villageOpenings(days = 45) {
+async function villageOpenings(known, days = 45) {
   const links = [];
   for (const page of ['new-place', 'food-news']) {
     const html = await get(`https://www.village.com.ua/village/food/${page}`);
@@ -116,7 +116,7 @@ async function villageOpenings(days = 45) {
 // ---------- 6. «Наші в Польщі»: картки з Instagram, лише україномовні ----------
 const VATRA_SKIP = /маркетинг|smm|таргет|it-послуг|веброзроб|юридич|переклад|логістик|перевезен|рекрут|бухгалт/i;
 
-async function nashyPoland(days = 45) {
+async function nashyPoland(known, days = 45) {
   const map = await get('https://nashy-w.pl/sitemap.xml');
   const cards = uniq([...map.matchAll(/<loc>(https:\/\/nashy-w\.pl\/business\/[^<]+)<\/loc>\s*<lastmod>([^<]+)/g)]
     .map(([, url, published]) => ({ url, published })), (x) => x.url).filter((x) => fresh(x.published, days))

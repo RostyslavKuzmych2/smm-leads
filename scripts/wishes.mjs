@@ -25,6 +25,10 @@ export function contactOf({ source = '', url = '', text = '', links = [] }) {
     return url;
   }
   const channel = (source.match(/@(\w+)/) || [])[1]?.toLowerCase();
+  // У цьому каналі контакт у дописі належить власниці каналу, а не клієнту.
+  if (channel === 'smmjobsua') {
+    return '';
+  }
   const all = [...links, text].join('\n');
   const found = [
     ...[...all.matchAll(/instagram\.com\/([\w.]{3,30})/gi)].map(([, name]) => ['https://www.instagram.com/', name]),
