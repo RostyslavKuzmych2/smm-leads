@@ -5,7 +5,7 @@ import { config } from './lib.mjs';
 import { postLead } from './threads.mjs';
 
 const SEARCH_PRICE = 0.01;
-const EVERY = 6 * 36e5; // один пошук на 6 годин, приблизно 1,2 долара на місяць
+const EVERY = 12 * 36e5; // двічі на добу, приблизно 0,6 долара на місяць: свіжих дописів пошук знає мало
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 // Дата допису зашита в його адресі.
@@ -35,7 +35,9 @@ export async function searchThreads(state, spent, now = Date.now()) {
     return skip();
   }
   const turn = state?.turn || 0;
-  const query = config.threadsSearch[turn % config.threadsSearch.length];
+  // Місяць і рік у запиті дають свіжіші й українські дописи замість казахстанських.
+  const month = new Date(now).toLocaleDateString('uk-UA', { month: 'long', timeZone: 'Europe/Kyiv' });
+  const query = config.threadsSearch[turn % config.threadsSearch.length].replace('{month}', `${month} ${new Date(now).getFullYear()}`);
   const next = { at: new Date(now).toISOString(), turn: turn + 1 };
   try {
     const response = await (await getClient()).messages.create({
