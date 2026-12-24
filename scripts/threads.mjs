@@ -8,7 +8,7 @@ const SELLER = /шукаю (?:\S+ )?(?:smm|смм)?[- ]?(?:про[єе]кт|кл
 
 export async function readThreads(now = new Date()) {
   const all = config.threadsQueries;
-  const start = (Math.floor(now.getTime() / 72e5) * PER_RUN) % all.length;
+  const start = (Math.floor(now.getTime() / 36e5) * PER_RUN) % all.length;
   const queries = Array.from({ length: Math.min(PER_RUN, all.length) }, (_, i) => all[(start + i) % all.length]);
   const browser = await chromium.launch({ channel: 'chrome' });
   const found = new Map();

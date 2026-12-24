@@ -8,6 +8,7 @@ import { judge } from './ai.mjs';
 import { collectAll } from './collected.mjs';
 import { open, password, seal } from './crypto.mjs';
 import { applyVerdict, junk, select } from './select.mjs';
+import { readThreads } from './threads.mjs';
 
 const DAY = 864e5;
 const secret = password();
@@ -18,7 +19,11 @@ const previous = load('state', 'data.json');
 const pc = load('state', 'pc.json')?.value;
 const manual = load('manual.json')?.value || { name: "{ім'я}", texts: {}, leads: [] };
 
-const { leads: here, stats } = await collectAll();
+const [{ leads: here, stats }, threads] = await Promise.all([collectAll(), readThreads().catch((error) => ({
+  leads: [], stats: { threads: { read: 0, error: String(error.message).split('\n')[0].slice(0, 140) } },
+}))]);
+here.push(...threads.leads);
+Object.assign(stats, threads.stats);
 if (!Object.values(stats).some((item) => item.read > 0) && !pc) {
   throw new Error('жодне джерело не відповіло, список лишається попереднім');
 }

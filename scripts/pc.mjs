@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Для планувальника Windows: читає Threads через Chrome (із серверів GitHub це не працює),
+// Запасний шлях для планувальника Windows: читає Threads через Chrome з домашньої адреси,
 // кладе зашифроване в гілку pc і запускає оновлення сторінки. Відбір і ключ Claude лишаються на GitHub.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
