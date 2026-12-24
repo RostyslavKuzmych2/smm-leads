@@ -18,6 +18,17 @@ function message(lead, niche, name) {
     : `Добрий день! Я ${name}, SMM-спеціалістка. Пишу щодо оголошення «${cut(lead.name, 80)}».${proof} Можу взяти ведення сторінок як підрядниця, не в штат. Вам підходить такий формат? Надішлю портфоліо.`;
 }
 
+// Те, що правила помилково пропускають. Claude такі записи оцінює сам, без нього вони не показуються.
+const STAFF = /повна зайнятість|повний день в офісі|соцпакет великої компанії|велика компанія/;
+const HARD_STAFF = /повний день в офісі|соцпакет великої компанії|велика компанія/;
+const FLEXIBLE = /часткова зайнятість|контракт або фриланс/;
+// У цих каналах малий бізнес і ФОП пишуть «повна зайнятість» за шаблоном, хоча робота віддалена.
+const REMOTE_CHANNEL = /@(?:workua_remote|robotaua_now_remote)$/;
+const OFF_TOPIC = /reddit|\bugc\b|відеограф|content writer|заблокован|розблокув|\bPA\b|personal assistant|\bC2\b|модельної зовнішності|фармер|УБТ|актор|ведуч(?:ий|а)|дизайнер інтер|technical content/i;
+const OTHER_JOB = /копірайтер(?!.*(?:threads|instagram))|продав(?:ець|ц)|з продажу|асистент керівника/i;
+export const junk = (lead) => lead.source === 'Bluesky' || OFF_TOPIC.test(`${lead.name}\n${lead.need}`) || OTHER_JOB.test(lead.name)
+  || (!FLEXIBLE.test(lead.why) && (REMOTE_CHANNEL.test(lead.source) ? HARD_STAFF : STAFF).test(lead.note));
+
 // null: не підходить за жорсткими правилами. rule: чи пропустили б його самі правила, без Claude.
 export function select(raw, name, now = Date.now()) {
   if (raw.kind && raw.kind !== 'hot') {
@@ -40,10 +51,11 @@ export function select(raw, name, now = Date.now()) {
     city, tier: verdict === 'писати' ? 1 : 2, need: cut(squash(source.text), 420), why: labels('+'),
     note: [labels('-') && `Зверніть увагу: ${labels('-')}.`, market && 'Для відповіді на біржі може бути потрібен акаунт.'].filter(Boolean).join(' '),
   };
+  const ready = { ...lead, msg: message(lead, niche, name) };
   return {
-    lead: { ...lead, msg: message(lead, niche, name) }, text: source.text, experience: niche ? `працювала з ${niche.proof}` : '',
+    lead: ready, text: source.text, experience: niche ? `працювала з ${niche.proof}` : '',
     // На біржах замовляють проєкт, а не працівника, тому нуль балів там не означає відмову.
-    rule: verdict !== 'ні' || (market && points === 0),
+    rule: (verdict !== 'ні' || (REMOTE_CHANNEL.test(source.source) && points === 0) || (market && points === 0)) && !junk(ready),
   };
 }
 

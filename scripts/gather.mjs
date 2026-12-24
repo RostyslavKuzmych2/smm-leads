@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { root } from './lib.mjs';
 import { readers as freelance } from './sources/freelance.mjs';
 import { readers as jobboards } from './sources/jobboards.mjs';
-import { readers as business } from './sources/business.mjs';
+import { readers as remote } from './sources/remote.mjs';
 
-const all = { ...freelance, ...jobboards, bluesky: business.bluesky };
+const all = { ...freelance, ...jobboards, ...remote };
 const limit = 240e3;
 const stats = {};
 const leads = (await Promise.all(Object.entries(all).map(async ([name, read]) => {

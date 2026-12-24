@@ -7,7 +7,7 @@ import { config, root } from './lib.mjs';
 import { judge } from './ai.mjs';
 import { collectAll } from './collected.mjs';
 import { open, password, seal } from './crypto.mjs';
-import { applyVerdict, select } from './select.mjs';
+import { applyVerdict, junk, select } from './select.mjs';
 
 const DAY = 864e5;
 const secret = password();
@@ -32,7 +32,7 @@ const manualUrls = new Set(manual.leads.map((lead) => lead.url));
 // rejected: адреси, які Claude уже відхилив, щоб не платити за них удруге.
 const rejected = Object.fromEntries(Object.entries(previous?.value.rejected || {}).filter(([, date]) => young(date)));
 const kept = new Map((previous?.value.leads || [])
-  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && young(lead.published)).map((lead) => [lead.url, lead]));
+  .filter((lead) => !lead.manual && !manualUrls.has(lead.url) && young(lead.published) && (lead.ai || !junk(lead))).map((lead) => [lead.url, lead]));
 const print = (lead) => `${lead.source}${lead.name}`.toLowerCase().replace(/[^\p{L}]/gu, '');
 const seen = new Set();
 const candidates = [];
