@@ -1,0 +1,91 @@
+name: update
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url || steps.retry.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}-code
+          ssh-key: ${{ secrets.CODE_KEY }}
+          persist-credentials: false
+          path: app
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Previous
+        run: |
+          mkdir -p state
+          for branch in data pc; do
+            if [ -n "$(git ls-remote --heads "$REPO" "$branch")" ]; then
+              rm -rf "$RUNNER_TEMP/$branch"
+              git clone -q --depth 1 --branch "$branch" "$REPO" "$RUNNER_TEMP/$branch"
+              cp "$RUNNER_TEMP/$branch/$branch.json" state/
+            fi
+          done
+        env:
+          REPO: ${{ github.server_url }}/${{ github.repository }}.git
+      - run: npm ci --silent > /dev/null 2>&1
+      - name: Build
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: node --env-file=claude.env scripts/update.mjs > "$RUNNER_TEMP/run.log" 2>&1
+      - name: Save
+        if: always()
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: |
+          push() {
+            cd "$1"
+            git init -q -b "$2"
+            git add .
+            git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm update
+            git push -qf "$REMOTE" "$2"
+            cd - > /dev/null
+          }
+          if [ -f "$RUNNER_TEMP/run.log" ]; then
+            mkdir -p "$RUNNER_TEMP/out-log"
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SITE_PASSWORD -in "$RUNNER_TEMP/run.log" -out "$RUNNER_TEMP/out-log/log.enc"
+            push "$RUNNER_TEMP/out-log" log
+          fi
+          if [ "${{ job.status }}" = success ]; then
+            mkdir -p "$RUNNER_TEMP/out-data"
+            cp site/data.json "$RUNNER_TEMP/out-data/"
+            push "$RUNNER_TEMP/out-data" data
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/site
+      - id: pages
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.pages.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      - name: Keep schedule on
+        if: always()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable"
